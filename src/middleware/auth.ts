@@ -1,4 +1,4 @@
-import { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { verifySessionToken } from '../lib/session.ts';
 

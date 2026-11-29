@@ -1,10 +1,9 @@
+import 'dotenv/config';
 import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
-import { createServer as createViteServer } from 'vite';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import {
   hashPassword,
@@ -13,7 +12,8 @@ import {
   verifyAdminToken,
   verifyPassword,
 } from './src/lib/session.ts';
-import { AuthRequest, requireAuth } from './src/middleware/auth.ts';
+import { requireAuth } from './src/middleware/auth.ts';
+import type { AuthRequest } from './src/middleware/auth.ts';
 import {
   findUserByEmail,
   findUserByEmailOrFacebook,
@@ -31,8 +31,6 @@ import {
   upsertCustomFormula,
   upsertUserFullState,
 } from './src/db/repository.ts';
-
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -63,6 +61,10 @@ async function startServer() {
   const app = express();
   const httpServer = http.createServer(app);
   app.use(express.json({ limit: '2mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
 
   // Public catalog additions (cached offline on client via IndexedDB)
   app.get('/api/catalog', async (_req, res) => {
@@ -399,7 +401,12 @@ async function startServer() {
     }
   });
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Point d’accès API introuvable.' });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const useHmr = process.env.DISABLE_HMR !== 'true';
     const vite = await createViteServer({
       server: {

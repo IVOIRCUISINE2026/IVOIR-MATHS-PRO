@@ -70,6 +70,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
+  const parseApiResponse = async (res: Response) => {
+    const text = await res.text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  };
+
   const registerAccount = useCallback(
     async (input: {
       displayName: string;
@@ -85,11 +95,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(input),
         });
-        const data = await res.json();
+        const data = await parseApiResponse(res);
         if (!res.ok) {
-          const msg = data?.error || 'Impossible de finaliser l’inscription.';
+          const msg =
+            data?.error ||
+            `Impossible de finaliser l’inscription (erreur serveur ${res.status}).`;
           setAuthError(msg);
           return { ok: false, error: msg, code: data?.code };
+        }
+        if (!data?.user) {
+          const msg = 'Réponse inattendue du serveur lors de l’inscription.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
         }
         setCustomUser(data.user);
         setSessionToken(data.token);
@@ -116,11 +133,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(input),
         });
-        const data = await res.json();
+        const data = await parseApiResponse(res);
         if (!res.ok) {
-          const msg = data?.error || 'Impossible de te connecter.';
+          const msg =
+            data?.error ||
+            `Impossible de te connecter (erreur serveur ${res.status}).`;
           setAuthError(msg);
           return { ok: false, error: msg, code: data?.code };
+        }
+        if (!data?.user) {
+          const msg = 'Réponse inattendue du serveur lors de la connexion.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
         }
         setCustomUser(data.user);
         setSessionToken(data.token);
@@ -155,12 +179,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             facebookProfile: typeof facebookProfile === 'string' ? facebookProfile : undefined,
           }),
         });
-        const data = await res.json();
+        const data = await parseApiResponse(res);
         if (!res.ok) {
           if (data?.code === 'USER_NOT_REGISTERED') {
             await signOut(auth).catch(() => {});
           }
-          const msg = data?.error || 'Erreur de connexion Google.';
+          const msg =
+            data?.error ||
+            `Erreur de connexion Google (erreur serveur ${res.status}).`;
           setAuthError(msg);
           return {
             ok: false,
@@ -168,6 +194,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             code: data?.code,
             prefill: data?.prefill,
           };
+        }
+        if (!data?.user) {
+          const msg = 'Réponse inattendue du serveur lors de la connexion Google.';
+          setAuthError(msg);
+          return { ok: false, error: msg };
         }
         setCustomUser(data.user);
         setSessionToken(null);

@@ -283,8 +283,8 @@ export const CoverLandingPage: React.FC<CoverLandingPageProps> = ({ onEnterApp }
               </div>
 
               {/* French Subtitle Patch covering "Login to continue your journey" */}
-              <div className="absolute top-[22.1%] left-[41.5%] right-[18.2%] h-[2.6%] bg-[#F4F6FA] flex items-center justify-center rounded-sm">
-                <p className="text-[9.5px] sm:text-[11px] font-medium text-[#4A5568] leading-none whitespace-nowrap truncate">
+              <div className="absolute top-[22.2%] left-[34%] right-[16%] h-[2.8%] bg-[#F4F6FA] flex items-center justify-center rounded-sm px-1">
+                <p className="text-[9px] sm:text-[10.5px] font-medium text-[#4A5568] leading-none whitespace-nowrap truncate">
                   {mode === 'register'
                     ? 'Obligatoire pour accéder à l’app'
                     : mode === 'facebook'
