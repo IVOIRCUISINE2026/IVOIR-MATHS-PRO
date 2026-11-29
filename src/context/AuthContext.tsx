@@ -1,11 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  User as FirebaseUser,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-} from 'firebase/auth';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
+import {
+  authenticateLocalGoogle,
+  hydrateLocalAccounts,
+  loginLocalUser,
+  registerLocalUser,
+} from '../lib/localAuthStore';
 
 export interface AppUser {
   uid: string;
@@ -54,31 +55,21 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [customUser, setCustomUser] = useState<AppUser | null>(null);
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setFirebaseUser(u);
-      setLoading(false);
+    let active = true;
+    hydrateLocalAccounts().finally(() => {
+      if (active) setLoading(false);
     });
-    return () => unsub();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
-
-  const parseApiResponse = async (res: Response) => {
-    const text = await res.text();
-    if (!text) return null;
-    try {
-      return JSON.parse(text);
-    } catch {
-      return null;
-    }
-  };
 
   const registerAccount = useCallback(
     async (input: {
@@ -90,29 +81,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }): Promise<AuthActionResult> => {
       setAuthError(null);
       try {
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(input),
-        });
-        const data = await parseApiResponse(res);
-        if (!res.ok) {
-          const msg =
-            data?.error ||
-            `Impossible de finaliser l’inscription (erreur serveur ${res.status}).`;
+        const result = await registerLocalUser(input);
+        if (!result.ok || !result.user) {
+          const msg = result.error || 'Impossible de finaliser l’inscription.';
           setAuthError(msg);
-          return { ok: false, error: msg, code: data?.code };
+          return { ok: false, error: msg, code: result.code };
         }
-        if (!data?.user) {
-          const msg = 'Réponse inattendue du serveur lors de l’inscription.';
-          setAuthError(msg);
-          return { ok: false, error: msg };
-        }
-        setCustomUser(data.user);
-        setSessionToken(data.token);
-        return { ok: true, user: data.user };
+        setUser(result.user);
+        return { ok: true, user: result.user };
       } catch {
-        const msg = 'Connexion au serveur impossible. Vérifie ta connexion internet pour t’inscrire.';
+        const msg = 'Impossible d’enregistrer le compte localement sur cet appareil.';
         setAuthError(msg);
         return { ok: false, error: msg };
       }
@@ -128,29 +106,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }): Promise<AuthActionResult> => {
       setAuthError(null);
       try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(input),
-        });
-        const data = await parseApiResponse(res);
-        if (!res.ok) {
-          const msg =
-            data?.error ||
-            `Impossible de te connecter (erreur serveur ${res.status}).`;
+        const result = await loginLocalUser(input);
+        if (!result.ok || !result.user) {
+          const msg = result.error || 'Impossible de te connecter.';
           setAuthError(msg);
-          return { ok: false, error: msg, code: data?.code };
+          return { ok: false, error: msg, code: result.code };
         }
-        if (!data?.user) {
-          const msg = 'Réponse inattendue du serveur lors de la connexion.';
-          setAuthError(msg);
-          return { ok: false, error: msg };
-        }
-        setCustomUser(data.user);
-        setSessionToken(data.token);
-        return { ok: true, user: data.user };
+        setUser(result.user);
+        return { ok: true, user: result.user };
       } catch {
-        const msg = 'Connexion au serveur impossible. Vérifie ta connexion internet.';
+        const msg = 'Erreur lors de la vérification locale du compte.';
         setAuthError(msg);
         return { ok: false, error: msg };
       }
@@ -167,44 +132,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthError(null);
       try {
         const cred = await signInWithPopup(auth, googleAuthProvider);
-        const idToken = await cred.user.getIdToken();
-        const res = await fetch('/api/auth/google', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({
-            mode,
-            facebookProfile: typeof facebookProfile === 'string' ? facebookProfile : undefined,
-          }),
+        const result = await authenticateLocalGoogle({
+          uid: cred.user.uid,
+          email: cred.user.email || '',
+          displayName: cred.user.displayName || undefined,
+          mode,
+          facebookProfile,
         });
-        const data = await parseApiResponse(res);
-        if (!res.ok) {
-          if (data?.code === 'USER_NOT_REGISTERED') {
+
+        if (!result.ok || !result.user) {
+          if (result.code === 'USER_NOT_REGISTERED') {
             await signOut(auth).catch(() => {});
           }
-          const msg =
-            data?.error ||
-            `Erreur de connexion Google (erreur serveur ${res.status}).`;
+          const msg = result.error || 'Impossible de poursuivre avec Google.';
           setAuthError(msg);
           return {
             ok: false,
             error: msg,
-            code: data?.code,
-            prefill: data?.prefill,
+            code: result.code,
+            prefill: result.prefill,
           };
         }
-        if (!data?.user) {
-          const msg = 'Réponse inattendue du serveur lors de la connexion Google.';
-          setAuthError(msg);
-          return { ok: false, error: msg };
-        }
-        setCustomUser(data.user);
-        setSessionToken(null);
-        return { ok: true, user: data.user };
+
+        setUser(result.user);
+        return { ok: true, user: result.user };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Erreur de connexion Google.';
+        const rawCode =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code)
+            : '';
+        let msg = 'Connexion Google indisponible sur ce domaine. Inscris-toi ou connecte-toi par e-mail ci-dessus.';
+        if (rawCode === 'auth/popup-closed-by-user') {
+          msg = 'Fenêtre Google fermée avant la fin de la connexion.';
+        } else if (rawCode === 'auth/popup-blocked') {
+          msg = 'La fenêtre Google a été bloquée par le navigateur. Utilise l’inscription par e-mail ci-dessus.';
+        }
         setAuthError(msg);
         return { ok: false, error: msg };
       }
@@ -214,34 +176,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async () => {
     setAuthError(null);
-    setCustomUser(null);
-    setSessionToken(null);
+    setUser(null);
     if (auth.currentUser) {
       await signOut(auth).catch(() => {});
     }
   }, []);
 
   const getIdToken = useCallback(async () => {
-    if (sessionToken) return sessionToken;
-    if (!auth.currentUser) return null;
-    try {
-      return await auth.currentUser.getIdToken();
-    } catch {
-      return null;
-    }
-  }, [sessionToken]);
-
-  const user = useMemo<AppUser | null>(() => {
-    if (customUser) return customUser;
-    if (firebaseUser) {
-      return {
-        uid: firebaseUser.uid,
-        email: firebaseUser.email || '',
-        displayName: firebaseUser.displayName || "Élève IVOIR'MATHS",
-      };
-    }
-    return null;
-  }, [customUser, firebaseUser]);
+    return user ? `local:${user.uid}` : null;
+  }, [user]);
 
   return (
     <AuthContext.Provider

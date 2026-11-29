@@ -40,7 +40,7 @@ import { ToolsView } from './views/ToolsView';
 import { FavoritesView, ProfileAndAdminView } from './views/FavoritesAndProfileView';
 
 export default function App() {
-  const { user, getIdToken, logout } = useAuth();
+  const { user, logout } = useAuth();
   const [state, setState] = useState<PersistedAppState>(INITIAL_PERSISTED_STATE);
   const [hydrated, setHydrated] = useState(false);
 
@@ -56,196 +56,25 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    loadPersistedState().then(async (loaded) => {
+    loadPersistedState().then((loaded) => {
       if (!mounted) return;
       setState(loaded);
       setHydrated(true);
-
-      // Fetch shared PostgreSQL catalog additions when online
-      if (navigator.onLine) {
-        try {
-          const res = await fetch('/api/catalog');
-          if (res.ok) {
-            const catalog = await res.json();
-            if (!mounted) return;
-            setState((prev) => {
-              const serverCategories: Category[] = Array.isArray(catalog.customCategories)
-                ? catalog.customCategories
-                : [];
-              const serverFormulasRaw: Array<Formula & { isDeleted?: boolean }> = Array.isArray(
-                catalog.formulasData
-              )
-                ? catalog.formulasData
-                : [];
-              const deletedIds = new Set(prev.deletedFormulaIds);
-              const editedMap = { ...prev.editedFormulas };
-              const customForms = [...prev.customFormulas];
-
-              for (const f of serverFormulasRaw) {
-                if (f.isDeleted) {
-                  deletedIds.add(f.id);
-                } else if (f.id.startsWith('custom-f-')) {
-                  if (!customForms.some((cf) => cf.id === f.id)) {
-                    customForms.push(f);
-                  } else {
-                    editedMap[f.id] = f;
-                  }
-                } else {
-                  editedMap[f.id] = f;
-                }
-              }
-
-              const mergedCats = [...prev.customCategories];
-              for (const c of serverCategories) {
-                if (!mergedCats.some((mc) => mc.id === c.id)) mergedCats.push(c);
-              }
-
-              const serverExs: ExerciseItem[] = Array.isArray(catalog.customExercises)
-                ? catalog.customExercises
-                : [];
-              const mergedExs = [...prev.customExercises];
-              for (const ex of serverExs) {
-                if (!mergedExs.some((mx) => mx.id === ex.id)) mergedExs.push(ex);
-              }
-
-              const serverQzs: QuizQuestion[] = Array.isArray(catalog.customQuizzes)
-                ? catalog.customQuizzes
-                : [];
-              const mergedQzs = [...prev.customQuizzes];
-              for (const qz of serverQzs) {
-                if (!mergedQzs.some((mq) => mq.id === qz.id)) mergedQzs.push(qz);
-              }
-
-              return {
-                ...prev,
-                customCategories: mergedCats,
-                customFormulas: customForms,
-                editedFormulas: editedMap,
-                deletedFormulaIds: Array.from(deletedIds),
-                customExercises: mergedExs,
-                customQuizzes: mergedQzs,
-              };
-            });
-          }
-        } catch {
-          // Offline or unavailable: keep IndexedDB data silently
-        }
-      }
     });
     return () => {
       mounted = false;
     };
   }, []);
 
-  // Load user progress from PostgreSQL upon Google Sign-In
+  // Persist to IndexedDB + localStorage locally (server mode disabled)
   useEffect(() => {
-    if (!hydrated || !user || !navigator.onLine) return;
-    let active = true;
-    (async () => {
-      try {
-        const token = await getIdToken();
-        if (!token || !active) return;
-        const res = await fetch('/api/user/state', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok || !active) return;
-        const data = await res.json();
-        if (!active || !data?.progress) return;
-
-        setState((prev) => {
-          const cloudFavs: string[] = Array.isArray(data.progress.favorites)
-            ? data.progress.favorites
-            : [];
-          const cloudMastered: string[] = Array.isArray(data.progress.masteredIds)
-            ? data.progress.masteredIds
-            : [];
-          const mergedFavs = Array.from(new Set([...cloudFavs, ...prev.favorites]));
-          const mergedMastered = Array.from(new Set([...cloudMastered, ...prev.masteredIds]));
-          return {
-            ...prev,
-            favorites: mergedFavs,
-            masteredIds: mergedMastered,
-            history:
-              prev.history.length > 0
-                ? prev.history
-                : Array.isArray(data.progress.history)
-                ? data.progress.history
-                : [],
-            quizScores: {
-              ...(data.progress.quizScores || {}),
-              ...prev.quizScores,
-            },
-            profile: {
-              name: data.user?.displayName || prev.profile.name,
-              schoolLevel: data.user?.schoolLevel || prev.profile.schoolLevel,
-              dailyGoal: data.user?.dailyGoal || prev.profile.dailyGoal,
-              updatedAt: Date.now(),
-            },
-            stats: {
-              totalViews: Math.max(prev.stats.totalViews, data.progress.stats?.totalViews || 0),
-              categoryViews: {
-                ...(data.progress.stats?.categoryViews || {}),
-                ...prev.stats.categoryViews,
-              },
-              quizzesCompleted: Math.max(
-                prev.stats.quizzesCompleted,
-                data.progress.stats?.quizzesCompleted || 0
-              ),
-              bestChallengeScore: Math.max(
-                prev.stats.bestChallengeScore,
-                data.progress.stats?.bestChallengeScore || 0
-              ),
-              lastActiveAt: Date.now(),
-            },
-          };
-        });
-      } catch {
-        // Keep local IndexedDB progress on network failure
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [hydrated, user, getIdToken]);
-
-  // Persist to IndexedDB immediately + sync to PostgreSQL when signed in
-  useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !hasEnteredApp) return;
     if (skipNextAutoSaveRef.current) {
       skipNextAutoSaveRef.current = false;
       return;
     }
-    savePersistedState(state);
-
-    if (!user || !navigator.onLine) return;
-    const timer = window.setTimeout(async () => {
-      try {
-        const token = await getIdToken();
-        if (!token) return;
-        await fetch('/api/user/state', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            displayName: state.profile.name,
-            schoolLevel: state.profile.schoolLevel,
-            dailyGoal: state.profile.dailyGoal,
-            favorites: state.favorites,
-            history: state.history,
-            masteredIds: state.masteredIds,
-            quizScores: state.quizScores,
-            stats: state.stats,
-          }),
-        });
-      } catch {
-        // Offline / retry on next state update
-      }
-    }, 800);
-
-    return () => window.clearTimeout(timer);
-  }, [state, hydrated, user, getIdToken]);
+    savePersistedState(state, user?.uid);
+  }, [state, hydrated, hasEnteredApp, user]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -397,68 +226,41 @@ export default function App() {
     { id: 'favoris', label: 'Favoris', icon: <Heart className="w-5 h-5" /> },
   ];
 
-  const handleEnterFromCover = useCallback(
-    (loggedInUser: AppUser) => {
-      sessionSnapshotRef.current = JSON.parse(JSON.stringify(state)) as PersistedAppState;
-      setState((prev) => ({
-        ...prev,
-        profile: {
-          ...prev.profile,
-          name: loggedInUser.displayName || prev.profile.name,
-          schoolLevel: loggedInUser.schoolLevel || prev.profile.schoolLevel,
-          updatedAt: Date.now(),
-        },
-      }));
-      setHasEnteredApp(true);
-      window.scrollTo({ top: 0 });
-    },
-    [state]
-  );
+  const handleEnterFromCover = useCallback(async (loggedInUser: AppUser) => {
+    const userLoaded = await loadPersistedState(loggedInUser.uid);
+    const nextState: PersistedAppState = {
+      ...userLoaded,
+      profile: {
+        ...userLoaded.profile,
+        name: loggedInUser.displayName || userLoaded.profile.name,
+        schoolLevel: loggedInUser.schoolLevel || userLoaded.profile.schoolLevel,
+        updatedAt: Date.now(),
+      },
+    };
+    sessionSnapshotRef.current = JSON.parse(JSON.stringify(userLoaded)) as PersistedAppState;
+    skipNextAutoSaveRef.current = true;
+    setState(nextState);
+    await savePersistedState(nextState, loggedInUser.uid);
+    setHasEnteredApp(true);
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const handleSaveAndQuit = useCallback(async () => {
-    await savePersistedState(state);
-    if (user && navigator.onLine) {
-      try {
-        const token = await getIdToken();
-        if (token) {
-          await fetch('/api/user/state', {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              displayName: state.profile.name,
-              schoolLevel: state.profile.schoolLevel,
-              dailyGoal: state.profile.dailyGoal,
-              favorites: state.favorites,
-              history: state.history,
-              masteredIds: state.masteredIds,
-              quizScores: state.quizScores,
-              stats: state.stats,
-            }),
-          });
-        }
-      } catch {
-        // Ignore network failure during logout; local IndexedDB is saved
-      }
-      await logout().catch(() => {});
-    }
+    await savePersistedState(state, user?.uid);
+    await logout().catch(() => {});
     setAdminToken(null);
     setActiveTab('accueil');
     setSelectedCategoryId(null);
     setHasEnteredApp(false);
     window.scrollTo({ top: 0 });
-  }, [state, user, getIdToken, logout]);
+  }, [state, user, logout]);
 
   const handleQuitWithoutSaving = useCallback(async () => {
     const restored = sessionSnapshotRef.current || INITIAL_PERSISTED_STATE;
     skipNextAutoSaveRef.current = true;
     setState(restored);
-    await savePersistedState(restored);
-    if (user) {
-      await logout().catch(() => {});
-    }
+    await savePersistedState(restored, user?.uid);
+    await logout().catch(() => {});
     setAdminToken(null);
     setActiveTab('accueil');
     setSelectedCategoryId(null);
@@ -642,25 +444,13 @@ export default function App() {
             onExportBackup={handleExportBackup}
             adminToken={adminToken}
             onAdminTokenChange={setAdminToken}
-            onAddCategory={async (cat) => {
+            onAddCategory={(cat) => {
               setState((prev) => ({
                 ...prev,
                 customCategories: [...prev.customCategories, cat],
               }));
-              const token = await getIdToken();
-              if (token && adminToken && navigator.onLine) {
-                fetch('/api/admin/categories', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                    'x-admin-token': adminToken,
-                  },
-                  body: JSON.stringify(cat),
-                }).catch(() => {});
-              }
             }}
-            onSaveFormula={async (formula, isEdit) => {
+            onSaveFormula={(formula, isEdit) => {
               setState((prev) => {
                 if (isEdit) {
                   return {
@@ -673,70 +463,24 @@ export default function App() {
                   customFormulas: [formula, ...prev.customFormulas],
                 };
               });
-              const token = await getIdToken();
-              if (token && adminToken && navigator.onLine) {
-                fetch('/api/admin/formulas', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                    'x-admin-token': adminToken,
-                  },
-                  body: JSON.stringify(formula),
-                }).catch(() => {});
-              }
             }}
-            onDeleteFormula={async (formulaId) => {
+            onDeleteFormula={(formulaId) => {
               setState((prev) => ({
                 ...prev,
                 deletedFormulaIds: [...prev.deletedFormulaIds, formulaId],
               }));
-              const token = await getIdToken();
-              if (token && adminToken && navigator.onLine) {
-                fetch(`/api/admin/formulas/${encodeURIComponent(formulaId)}`, {
-                  method: 'DELETE',
-                  headers: {
-                    Authorization: `Bearer ${token}`,
-                    'x-admin-token': adminToken,
-                  },
-                }).catch(() => {});
-              }
             }}
-            onAddExercise={async (ex) => {
+            onAddExercise={(ex) => {
               setState((prev) => ({
                 ...prev,
                 customExercises: [ex, ...prev.customExercises],
               }));
-              const token = await getIdToken();
-              if (token && adminToken && navigator.onLine) {
-                fetch('/api/admin/exercises', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                    'x-admin-token': adminToken,
-                  },
-                  body: JSON.stringify(ex),
-                }).catch(() => {});
-              }
             }}
-            onAddQuiz={async (quiz) => {
+            onAddQuiz={(quiz) => {
               setState((prev) => ({
                 ...prev,
                 customQuizzes: [quiz, ...prev.customQuizzes],
               }));
-              const token = await getIdToken();
-              if (token && adminToken && navigator.onLine) {
-                fetch('/api/admin/quizzes', {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                    'x-admin-token': adminToken,
-                  },
-                  body: JSON.stringify(quiz),
-                }).catch(() => {});
-              }
             }}
           />
         )}

@@ -26,6 +26,7 @@ import {
   UserProfile,
 } from '../types/math';
 import { HistoryEntry, QuizScoreRecord } from '../lib/indexedDb';
+import { verifyAdminPasswordLocal } from '../lib/cryptoLocal';
 import { FormulaBox } from '../components/MathFormula';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
@@ -225,12 +226,12 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
   adminToken,
   onAdminTokenChange,
 }) => {
-  const { user, signInWithGoogle, logout, authError, getIdToken } = useAuth();
+  const { user, signInWithGoogle, logout, authError } = useAuth();
   const [name, setName] = useState(profile.name);
   const [schoolLevel, setSchoolLevel] = useState(profile.schoolLevel);
   const [savedToast, setSavedToast] = useState(false);
 
-  // Admin state (verified server-side only)
+  // Admin state (verified locally without server dependency)
   const adminUnlocked = !!adminToken;
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
@@ -293,25 +294,12 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
     setPinError('');
     setIsVerifyingAdmin(true);
     try {
-      const token = await getIdToken();
-      if (!token) {
-        setPinError('Session requise pour vérifier l’accès administrateur.');
-        return;
-      }
-      const res = await fetch('/api/admin/verify', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ password: pinInput }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.adminToken) {
+      const ok = await verifyAdminPasswordLocal(pinInput);
+      if (!ok) {
         setPinError('Mot de passe administrateur incorrect.');
         return;
       }
-      onAdminTokenChange(data.adminToken);
+      onAdminTokenChange('local-admin-session');
       setPinInput('');
       setPinError('');
     } catch {
@@ -436,7 +424,7 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
             Profil, Progression & Administration
           </h1>
           <p className="mt-1 text-sm text-[#172B20]/75">
-            Synchronise ton avancement sur le cloud, sauvegarde tes données hors connexion et gère le catalogue.
+            Sauvegarde ton avancement localement hors connexion et gère le catalogue pédagogique.
           </p>
         </div>
 
@@ -447,7 +435,7 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
                 <p className="text-xs font-semibold text-[#172B20]">
                   {user.displayName || user.email}
                 </p>
-                <p className="text-[11px] text-[#087A3A]">Compte synchronisé</p>
+                <p className="text-[11px] text-[#087A3A]">Compte connecté (local)</p>
               </div>
               <button
                 type="button"
