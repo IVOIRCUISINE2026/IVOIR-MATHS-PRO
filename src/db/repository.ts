@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   customCategories,
@@ -16,21 +16,132 @@ import type {
   UsageStats,
 } from '../types/math.ts';
 
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function normalizeFacebookProfile(raw: string): string {
+  let cleaned = raw.trim().toLowerCase();
+  cleaned = cleaned.replace(/^https?:\/\/(www\.|m\.|mbasic\.)?facebook\.com\//, '');
+  cleaned = cleaned.split('?')[0].split('#')[0];
+  cleaned = cleaned.replace(/^profile\.php/, '').replace(/^@+/, '').replace(/\/+$/, '').trim();
+  return cleaned;
+}
+
+export async function findUserByEmail(email: string) {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return null;
+  const rows = await db.select().from(users).where(eq(users.email, normalized)).limit(1);
+  return rows[0] || null;
+}
+
+export async function findUserByFacebookProfile(fb: string) {
+  const normalized = normalizeFacebookProfile(fb);
+  if (!normalized) return null;
+  const rows = await db
+    .select()
+    .from(users)
+    .where(eq(users.facebookProfile, normalized))
+    .limit(1);
+  return rows[0] || null;
+}
+
+export async function findUserByEmailOrFacebook(identifier: string) {
+  const emailNorm = normalizeEmail(identifier);
+  const fbNorm = normalizeFacebookProfile(identifier);
+  if (!emailNorm && !fbNorm) return null;
+
+  const rows = await db
+    .select()
+    .from(users)
+    .where(
+      or(
+        eq(users.email, emailNorm),
+        eq(users.facebookProfile, fbNorm || emailNorm)
+      )
+    )
+    .limit(1);
+  return rows[0] || null;
+}
+
+export async function findUserByUid(uid: string) {
+  const rows = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
+  return rows[0] || null;
+}
+
+export async function registerUserAccount(input: {
+  uid: string;
+  email: string;
+  facebookProfile?: string | null;
+  passwordHash?: string | null;
+  authProvider: 'email' | 'facebook' | 'google';
+  displayName: string;
+  schoolLevel?: string;
+}) {
+  const emailNorm = normalizeEmail(input.email);
+  const fbNorm = input.facebookProfile ? normalizeFacebookProfile(input.facebookProfile) : null;
+
+  const [created] = await db
+    .insert(users)
+    .values({
+      uid: input.uid,
+      email: emailNorm,
+      facebookProfile: fbNorm || null,
+      passwordHash: input.passwordHash || null,
+      authProvider: input.authProvider,
+      displayName: input.displayName.trim() || "Élève IVOIR'MATHS",
+      schoolLevel: input.schoolLevel?.trim() || 'Lycée',
+    })
+    .returning();
+
+  await db
+    .insert(userProgress)
+    .values({
+      userId: created.id,
+      favorites: [],
+      history: [],
+      masteredIds: [],
+      quizScores: {},
+      stats: {
+        totalViews: 0,
+        categoryViews: {},
+        quizzesCompleted: 0,
+        bestChallengeScore: 0,
+        lastActiveAt: Date.now(),
+      },
+    })
+    .onConflictDoNothing();
+
+  return created;
+}
+
 export async function getOrCreateUser(uid: string, email: string, displayName?: string) {
   try {
+    const emailNorm = normalizeEmail(email);
+    const existingByUid = await findUserByUid(uid);
+    if (existingByUid) {
+      const [updated] = await db
+        .update(users)
+        .set({
+          email: emailNorm || existingByUid.email,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, existingByUid.id))
+        .returning();
+      return updated;
+    }
+
+    const existingByEmail = emailNorm ? await findUserByEmail(emailNorm) : null;
+    if (existingByEmail) {
+      return existingByEmail;
+    }
+
     const result = await db
       .insert(users)
       .values({
         uid,
-        email,
+        email: emailNorm || `${uid}@ivoirmaths.local`,
         displayName: displayName || "Élève IVOIR'MATHS",
-      })
-      .onConflictDoUpdate({
-        target: users.uid,
-        set: {
-          email,
-          updatedAt: new Date(),
-        },
       })
       .returning();
 

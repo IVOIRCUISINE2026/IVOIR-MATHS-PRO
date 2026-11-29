@@ -1,17 +1,33 @@
+import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
+import { adminAuth } from './src/lib/firebase-admin.ts';
+import {
+  hashPassword,
+  signAdminToken,
+  signSessionToken,
+  verifyAdminToken,
+  verifyPassword,
+} from './src/lib/session.ts';
 import { AuthRequest, requireAuth } from './src/middleware/auth.ts';
 import {
+  findUserByEmail,
+  findUserByEmailOrFacebook,
+  findUserByFacebookProfile,
+  findUserByUid,
   getCatalogAdditions,
   getUserFullState,
   insertCustomCategory,
   insertCustomExercise,
   insertCustomQuiz,
   markFormulaDeleted,
+  normalizeEmail,
+  normalizeFacebookProfile,
+  registerUserAccount,
   upsertCustomFormula,
   upsertUserFullState,
 } from './src/db/repository.ts';
@@ -21,14 +37,27 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const OWNER_EMAIL = 'ahoretjeancyrille777@gmail.com';
-const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
+const DEFAULT_ADMIN_PASSWORD_HASH =
+  '7565e4d313c14295d1239b6541b78f7b:79328001adf30e7db9fc13c87ada7bc11ecd4f6262d52fe076e04561f93f89882735ce4fe9c07f55b648c6f6b639bb81fb8f9582016f6c0565c7bb888f2a092c';
+
+async function verifyAdminPassword(candidate: string): Promise<boolean> {
+  if (!candidate) return false;
+  const envPin = process.env.ADMIN_PIN?.trim();
+  if (envPin) {
+    const a = crypto.createHash('sha256').update(candidate).digest();
+    const b = crypto.createHash('sha256').update(envPin).digest();
+    return crypto.timingSafeEqual(a, b);
+  }
+  return verifyPassword(candidate, DEFAULT_ADMIN_PASSWORD_HASH);
+}
 
 function isAuthorizedAdmin(req: AuthRequest): boolean {
-  const email = req.user?.email?.toLowerCase();
-  const pin = req.headers['x-admin-pin'];
-  return email === OWNER_EMAIL || pin === ADMIN_PIN;
+  if (!req.user?.uid) return false;
+  const adminToken = String(req.headers['x-admin-token'] || '');
+  return verifyAdminToken(adminToken, req.user.uid);
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function startServer() {
   const app = express();
@@ -43,6 +72,205 @@ async function startServer() {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Erreur catalogue';
       res.status(500).json({ error: message });
+    }
+  });
+
+  // Registration (mandatory for every new user)
+  app.post('/api/auth/register', async (req, res) => {
+    try {
+      const body = req.body || {};
+      const displayName = String(body.displayName || '').trim();
+      const email = normalizeEmail(String(body.email || ''));
+      const rawFb = String(body.facebookProfile || '').trim();
+      const facebookProfile = rawFb ? normalizeFacebookProfile(rawFb) : null;
+      const password = String(body.password || '');
+
+      if (displayName.length < 2 || displayName.length > 120) {
+        return res.status(400).json({ error: 'Saisis ton nom complet (au moins 2 caractères).' });
+      }
+      if (!EMAIL_RE.test(email)) {
+        return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+      }
+      if (password.length < 6 || password.length > 128) {
+        return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 6 caractères.' });
+      }
+
+      const existingEmail = await findUserByEmail(email);
+      if (existingEmail) {
+        return res.status(409).json({
+          error: 'Un compte existe déjà avec cette adresse e-mail. Connecte-toi directement.',
+        });
+      }
+
+      if (facebookProfile) {
+        const existingFb = await findUserByFacebookProfile(facebookProfile);
+        if (existingFb) {
+          return res.status(409).json({
+            error: 'Ce profil Facebook est déjà associé à un autre compte inscrit.',
+          });
+        }
+      }
+
+      const passwordHash = await hashPassword(password);
+      const uid = `usr_${crypto.randomUUID()}`;
+      const created = await registerUserAccount({
+        uid,
+        email,
+        facebookProfile,
+        passwordHash,
+        authProvider: facebookProfile ? 'facebook' : 'email',
+        displayName,
+        schoolLevel: typeof body.schoolLevel === 'string' ? body.schoolLevel : 'Lycée',
+      });
+
+      const token = signSessionToken({
+        uid: created.uid,
+        email: created.email,
+        name: created.displayName,
+      });
+
+      return res.status(201).json({
+        token,
+        user: {
+          uid: created.uid,
+          email: created.email,
+          displayName: created.displayName,
+          facebookProfile: created.facebookProfile,
+          schoolLevel: created.schoolLevel,
+        },
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Erreur lors de l’inscription.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // Login for already-registered users (via email or Facebook profile)
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const body = req.body || {};
+      const identifier = String(body.identifier || '').trim();
+      const password = String(body.password || '');
+      const loginMethod = body.loginMethod === 'facebook' ? 'facebook' : 'email';
+
+      if (!identifier || !password) {
+        return res.status(400).json({
+          error:
+            loginMethod === 'facebook'
+              ? 'Saisis ton profil Facebook et ton mot de passe.'
+              : 'Saisis ton adresse e-mail (ou profil Facebook) et ton mot de passe.',
+        });
+      }
+
+      const userRecord =
+        loginMethod === 'facebook'
+          ? (await findUserByFacebookProfile(identifier)) ||
+            (identifier.includes('@') ? await findUserByEmail(identifier) : null)
+          : await findUserByEmailOrFacebook(identifier);
+
+      if (!userRecord) {
+        return res.status(404).json({
+          error:
+            'Aucun compte inscrit trouvé. Tout nouvel usager doit obligatoirement s’inscrire pour accéder à l’application.',
+          code: 'USER_NOT_REGISTERED',
+        });
+      }
+
+      if (!userRecord.passwordHash) {
+        return res.status(400).json({
+          error: 'Ce compte utilise la connexion Google. Clique sur l’icône Google ci-dessous.',
+        });
+      }
+
+      const valid = await verifyPassword(password, userRecord.passwordHash);
+      if (!valid) {
+        return res.status(401).json({ error: 'Identifiant ou mot de passe incorrect.' });
+      }
+
+      const token = signSessionToken({
+        uid: userRecord.uid,
+        email: userRecord.email,
+        name: userRecord.displayName,
+      });
+
+      return res.json({
+        token,
+        user: {
+          uid: userRecord.uid,
+          email: userRecord.email,
+          displayName: userRecord.displayName,
+          facebookProfile: userRecord.facebookProfile,
+          schoolLevel: userRecord.schoolLevel,
+        },
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Erreur de connexion.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // Google Auth verification (enforces mandatory registration for new users)
+  app.post('/api/auth/google', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ error: 'Jeton Google manquant.' });
+      }
+      const idToken = authHeader.slice(7).trim();
+      const decoded = await adminAuth.verifyIdToken(idToken);
+      const email = normalizeEmail(decoded.email || '');
+      const mode = req.body?.mode === 'register' ? 'register' : 'login';
+      const rawFb = String(req.body?.facebookProfile || '').trim();
+      const facebookProfile = rawFb ? normalizeFacebookProfile(rawFb) : null;
+
+      let existing = (await findUserByUid(decoded.uid)) || (email ? await findUserByEmail(email) : null);
+
+      if (!existing && mode === 'login') {
+        return res.status(404).json({
+          error:
+            'Ce compte Google n’est pas encore inscrit. Tout nouvel usager doit obligatoirement s’inscrire pour accéder à l’application.',
+          code: 'USER_NOT_REGISTERED',
+          prefill: {
+            email,
+            displayName: typeof decoded.name === 'string' ? decoded.name : '',
+          },
+        });
+      }
+
+      if (!existing && mode === 'register') {
+        if (facebookProfile) {
+          const existingFb = await findUserByFacebookProfile(facebookProfile);
+          if (existingFb) {
+            return res.status(409).json({
+              error: 'Ce profil Facebook est déjà associé à un autre compte.',
+            });
+          }
+        }
+        existing = await registerUserAccount({
+          uid: decoded.uid,
+          email: email || `${decoded.uid}@ivoirmaths.local`,
+          facebookProfile,
+          passwordHash: null,
+          authProvider: 'google',
+          displayName:
+            (typeof decoded.name === 'string' && decoded.name.trim()) ||
+            String(req.body?.displayName || '').trim() ||
+            "Élève IVOIR'MATHS",
+        });
+      }
+
+      return res.json({
+        user: {
+          uid: existing!.uid,
+          email: existing!.email,
+          displayName: existing!.displayName,
+          facebookProfile: existing!.facebookProfile,
+          schoolLevel: existing!.schoolLevel,
+        },
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Erreur Google Auth.';
+      return res.status(401).json({ error: message });
     }
   });
 
@@ -89,7 +317,23 @@ async function startServer() {
     }
   });
 
-  // Admin routes (require authenticated Firebase user + owner email or admin PIN)
+  // Admin password verification endpoint (no hints, server-only check)
+  app.post('/api/admin/verify', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const password = String(req.body?.password || '');
+      const valid = await verifyAdminPassword(password);
+      if (!valid) {
+        return res.status(401).json({ error: 'Mot de passe administrateur incorrect.' });
+      }
+      const adminToken = signAdminToken(req.user!.uid);
+      return res.json({ adminToken });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Erreur de vérification.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  // Admin routes (require authenticated user + valid signed x-admin-token)
   app.post('/api/admin/categories', requireAuth, async (req: AuthRequest, res) => {
     if (!isAuthorizedAdmin(req)) {
       return res.status(403).json({ error: 'Accès administrateur refusé.' });

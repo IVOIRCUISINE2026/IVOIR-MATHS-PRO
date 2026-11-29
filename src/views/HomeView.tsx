@@ -14,7 +14,7 @@ import {
 import { DAILY_MATH_TIPS, SIGN_RULES } from '../data/categories';
 import { Category, Formula } from '../types/math';
 import { CategoryIcon } from '../components/BrandLogo';
-import { MathFormula } from '../components/MathFormula';
+import { FormulaBox, MathFormula } from '../components/MathFormula';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface HomeViewProps {
@@ -108,7 +108,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <div className="space-y-10">
       {/* Hero + Smart Search + Formula of the Day */}
       <section className="grid gap-6 lg:grid-cols-12 items-stretch">
-        <div className="lg:col-span-7 flex flex-col justify-between rounded-3xl border border-[#138A45]/15 bg-[#F1F8F3] p-6 sm:p-8">
+        <div className="lg:col-span-7 min-w-0 flex flex-col justify-between rounded-3xl border border-[#138A45]/15 bg-[#F1F8F3] p-5 sm:p-8">
           <div>
             <p className="text-xs font-semibold tracking-wide text-[#087A3A]">
               Côte d’Ivoire · Primaire au Supérieur · Mode hors connexion
@@ -147,25 +147,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-[#138A45]/20 bg-white shadow-xl">
                   <ul className="divide-y divide-[#138A45]/10">
                     {quickResults.map((item) => (
-                      <li key={item.id}>
+                      <li key={item.id} className="min-w-0">
                         <button
                           type="button"
                           onClick={() => {
                             setQuickQuery('');
                             onOpenFormula(item);
                           }}
-                          className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[#F1F8F3] cursor-pointer"
+                          className="flex w-full flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 px-4 py-3 text-left transition-colors hover:bg-[#F1F8F3] cursor-pointer"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-[#172B20]">
                               {item.title}
                             </p>
-                            <p className="text-xs text-[#087A3A]">
+                            <p className="truncate text-xs text-[#087A3A]">
                               {categoryById.get(item.categoryId)?.name} · {item.level}
                             </p>
                           </div>
-                          <div className="shrink-0 text-sm text-[#172B20]">
-                            <MathFormula latex={item.latex} />
+                          <div className="w-full sm:w-auto sm:max-w-[48%] min-w-0 rounded-lg bg-[#F1F8F3] px-2.5 py-1.5 text-xs sm:text-sm text-[#172B20]">
+                            <MathFormula latex={item.latex} fit align="left" />
                           </div>
                         </button>
                       </li>
@@ -198,14 +198,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         {/* Formula of the Day — Dominant Focal Anchor Card */}
         {formulaOfTheDay && (
-          <div className="lg:col-span-5 flex flex-col justify-between rounded-3xl border border-[#138A45]/20 bg-white p-6 sm:p-7">
-            <div>
+          <div className="lg:col-span-5 min-w-0 flex flex-col justify-between rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-7">
+            <div className="min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#087A3A]">
                   <Sparkles className="w-4 h-4 text-[#138A45]" />
                   Formule du jour
                 </span>
-                <span className="text-xs text-[#172B20]/60">
+                <span className="truncate text-xs text-[#172B20]/60">
                   {categoryById.get(formulaOfTheDay.categoryId)?.name} · {formulaOfTheDay.level}
                 </span>
               </div>
@@ -214,9 +214,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 {formulaOfTheDay.title}
               </h2>
 
-              <div className="mt-4 rounded-2xl border border-[#138A45]/15 bg-[#F1F8F3] px-4 py-6 text-center overflow-x-auto">
-                <MathFormula latex={formulaOfTheDay.latex} block className="text-lg text-[#172B20]" />
-              </div>
+              <FormulaBox
+                latex={formulaOfTheDay.latex}
+                variant="hero"
+                onClick={() => onOpenFormula(formulaOfTheDay)}
+                className="mt-4"
+              />
 
               <p className="mt-4 text-sm text-[#172B20]/80 leading-relaxed">
                 <strong className="font-semibold text-[#087A3A]">Validité :</strong>{' '}
@@ -294,7 +297,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Sign Rules + Daily Tip */}
       <section className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8 rounded-3xl border border-[#138A45]/18 bg-white p-6">
+        <div className="lg:col-span-8 min-w-0 rounded-3xl border border-[#138A45]/18 bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold text-[#172B20]">
               {SIGN_RULES.title}
@@ -306,24 +309,32 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <p className="mt-2 text-sm text-[#172B20]/80">{SIGN_RULES.rule}</p>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl bg-[#F1F8F3] p-4">
+            <div className="min-w-0 rounded-2xl bg-[#F1F8F3] p-4">
               <h3 className="text-xs font-semibold text-[#087A3A]">Multiplication</h3>
               <ul className="mt-2.5 space-y-2">
                 {SIGN_RULES.multiplication.map((row, idx) => (
-                  <li key={idx} className="flex items-center justify-between text-sm">
-                    <MathFormula latex={row.expr} />
-                    <span className="text-xs text-[#172B20]/70">{row.label.split('=')[1]}</span>
+                  <li key={idx} className="flex items-center justify-between gap-2 text-sm min-w-0">
+                    <span className="shrink-0">
+                      <MathFormula latex={row.expr} />
+                    </span>
+                    <span className="text-xs text-[#172B20]/70 text-right truncate">
+                      {row.label.split('=')[1]}
+                    </span>
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="rounded-2xl bg-[#F1F8F3] p-4">
+            <div className="min-w-0 rounded-2xl bg-[#F1F8F3] p-4">
               <h3 className="text-xs font-semibold text-[#087A3A]">Division</h3>
               <ul className="mt-2.5 space-y-2">
                 {SIGN_RULES.division.map((row, idx) => (
-                  <li key={idx} className="flex items-center justify-between text-sm">
-                    <MathFormula latex={row.expr} />
-                    <span className="text-xs text-[#172B20]/70">{row.label.split('=')[1]}</span>
+                  <li key={idx} className="flex items-center justify-between gap-2 text-sm min-w-0">
+                    <span className="shrink-0">
+                      <MathFormula latex={row.expr} />
+                    </span>
+                    <span className="text-xs text-[#172B20]/70 text-right truncate">
+                      {row.label.split('=')[1]}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -334,16 +345,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {SIGN_RULES.examples.map((ex, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#138A45]/15 px-3.5 py-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#138A45]/15 px-3.5 py-2.5 text-sm min-w-0"
               >
-                <MathFormula latex={ex.expr} />
+                <span className="shrink-0">
+                  <MathFormula latex={ex.expr} />
+                </span>
                 <span className="text-xs text-[#172B20]/65 text-right">{ex.note}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="lg:col-span-4 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4">
           {/* Conseil mathématique du jour */}
           <div className="rounded-3xl border border-[#138A45]/20 bg-[#138A45] p-6 text-white">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#A5D6A7]">

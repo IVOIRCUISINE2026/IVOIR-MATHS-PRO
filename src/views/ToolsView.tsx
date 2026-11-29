@@ -7,7 +7,7 @@ import {
   factorial,
   formatFrNumber,
 } from '../lib/mathEval';
-import { MathFormula } from '../components/MathFormula';
+import { FormulaBox, MathFormula } from '../components/MathFormula';
 
 type ToolId =
   | 'scientific'
@@ -107,7 +107,7 @@ const ScientificCalculator: React.FC = () => {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <div className="lg:col-span-7 rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-6">
+      <div className="lg:col-span-7 min-w-0 rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-[#172B20]">
             Calculatrice scientifique
@@ -180,7 +180,7 @@ const ScientificCalculator: React.FC = () => {
         </div>
       </div>
 
-      <div className="lg:col-span-5 rounded-3xl border border-[#138A45]/18 bg-[#F1F8F3] p-6">
+      <div className="lg:col-span-5 min-w-0 rounded-3xl border border-[#138A45]/18 bg-[#F1F8F3] p-6">
         <h3 className="font-display text-base font-bold text-[#172B20]">
           Historique des calculs
         </h3>
@@ -290,27 +290,26 @@ const DiscriminantCalculator: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="space-y-4 rounded-2xl border border-[#138A45]/15 bg-[#F1F8F3] p-5">
-          <div className="overflow-x-auto">
-            <MathFormula
-              latex={`\\Delta = (${analysis.b})^2 - 4(${analysis.a})(${analysis.c}) = ${formatFrNumber(
-                analysis.delta
-              )}`}
-              block
-            />
-          </div>
+        <div className="space-y-4 rounded-2xl border border-[#138A45]/15 bg-[#F1F8F3] p-4 sm:p-5 min-w-0">
+          <FormulaBox
+            latex={`\\Delta = (${analysis.b})^2 - 4(${analysis.a})(${analysis.c}) = ${formatFrNumber(
+              analysis.delta
+            )}`}
+            variant="compact"
+            className="bg-white"
+          />
 
           {analysis.delta > 0 && analysis.x1 !== undefined && analysis.x2 !== undefined && (
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <p className="text-sm font-semibold text-[#087A3A]">
                 Comme Δ &gt; 0, il existe deux racines réelles distinctes :
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-white p-3.5 text-center">
-                  <MathFormula latex={`x_1 = ${formatFrNumber(analysis.x1)}`} />
+                <div className="min-w-0 rounded-xl bg-white p-3.5 text-center">
+                  <MathFormula latex={`x_1 = ${formatFrNumber(analysis.x1)}`} fit />
                 </div>
-                <div className="rounded-xl bg-white p-3.5 text-center">
-                  <MathFormula latex={`x_2 = ${formatFrNumber(analysis.x2)}`} />
+                <div className="min-w-0 rounded-xl bg-white p-3.5 text-center">
+                  <MathFormula latex={`x_2 = ${formatFrNumber(analysis.x2)}`} fit />
                 </div>
               </div>
               <p className="text-xs text-[#172B20]/75 tabular-nums">
@@ -321,12 +320,12 @@ const DiscriminantCalculator: React.FC = () => {
           )}
 
           {analysis.delta === 0 && analysis.x0 !== undefined && (
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <p className="text-sm font-semibold text-[#087A3A]">
                 Comme Δ = 0, l’équation admet une racine double :
               </p>
-              <div className="rounded-xl bg-white p-3.5 text-center">
-                <MathFormula latex={`x_0 = ${formatFrNumber(analysis.x0)}`} />
+              <div className="min-w-0 rounded-xl bg-white p-3.5 text-center">
+                <MathFormula latex={`x_0 = ${formatFrNumber(analysis.x0)}`} fit />
               </div>
             </div>
           )}
@@ -384,7 +383,7 @@ const ProbabilityCalculator: React.FC = () => {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-3xl border border-[#138A45]/20 bg-white p-6 space-y-4">
+      <div className="min-w-0 rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-6 space-y-4">
         <h2 className="font-display text-lg font-bold text-[#172B20]">
           Dénombrement : <MathFormula latex="n!,\; C(n,k),\; A(n,k)" />
         </h2>
@@ -432,7 +431,7 @@ const ProbabilityCalculator: React.FC = () => {
         )}
       </div>
 
-      <div className="rounded-3xl border border-[#138A45]/20 bg-white p-6 space-y-4">
+      <div className="min-w-0 rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-6 space-y-4">
         <h2 className="font-display text-lg font-bold text-[#172B20]">
           Réunion & probabilité conditionnelle
         </h2>
@@ -685,19 +684,19 @@ const DerivativeCalculator: React.FC = () => {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3 rounded-2xl bg-[#F1F8F3] p-5">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-medium text-[#087A3A]">Fonction f(x)</p>
-          <div className="mt-2">
-            <MathFormula latex={`f(x) = ${deriv.fx}`} />
+          <div className="mt-2 min-w-0">
+            <MathFormula latex={`f(x) = ${deriv.fx}`} fit align="left" />
           </div>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-medium text-[#087A3A]">Fonction dérivée f&apos;(x)</p>
-          <div className="mt-2 font-semibold text-[#138A45]">
-            <MathFormula latex={`f'(x) = ${deriv.fpx}`} />
+          <div className="mt-2 min-w-0 font-semibold text-[#138A45]">
+            <MathFormula latex={`f'(x) = ${deriv.fpx}`} fit align="left" />
           </div>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-medium text-[#087A3A]">
             Nombre dérivé f&apos;({x0}) · Domaine : {deriv.domain}
           </p>
@@ -848,7 +847,7 @@ const TrigValuesTable: React.FC = () => {
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      <div className="lg:col-span-8 rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-6 overflow-x-auto">
+      <div className="lg:col-span-8 min-w-0 rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-6">
         <h2 className="font-display text-lg font-bold text-[#172B20]">
           Tableau des valeurs trigonométriques remarquables
         </h2>
@@ -856,38 +855,40 @@ const TrigValuesTable: React.FC = () => {
           Clique sur une ligne pour visualiser le point associé sur le cercle trigonométrique.
         </p>
 
-        <table className="mt-4 w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-[#138A45]/20 text-xs font-semibold text-[#087A3A]">
-              <th className="py-2.5 pr-3">Degrés</th>
-              <th className="py-2.5 px-3">Radians</th>
-              <th className="py-2.5 px-3">sin(x)</th>
-              <th className="py-2.5 px-3">cos(x)</th>
-              <th className="py-2.5 pl-3">tan(x)</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#138A45]/10">
-            {TRIG_ROWS.map((row, idx) => (
-              <tr
-                key={row.deg}
-                onClick={() => setSelectedIdx(idx)}
-                className={`cursor-pointer transition-colors ${
-                  selectedIdx === idx ? 'bg-[#F1F8F3] font-semibold' : 'hover:bg-[#F1F8F3]/50'
-                }`}
-              >
-                <td className="py-3 pr-3 font-mono tabular-nums">{row.deg}</td>
-                <td className="py-3 px-3"><MathFormula latex={row.rad} /></td>
-                <td className="py-3 px-3"><MathFormula latex={row.sin} /></td>
-                <td className="py-3 px-3"><MathFormula latex={row.cos} /></td>
-                <td className="py-3 pl-3"><MathFormula latex={row.tan} /></td>
+        <div className="mt-4 w-full max-w-full overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-[#138A45]/20 text-xs font-semibold text-[#087A3A]">
+                <th className="py-2.5 pr-2 sm:pr-3">Degrés</th>
+                <th className="py-2.5 px-2 sm:px-3">Radians</th>
+                <th className="py-2.5 px-2 sm:px-3">sin(x)</th>
+                <th className="py-2.5 px-2 sm:px-3">cos(x)</th>
+                <th className="py-2.5 pl-2 sm:pl-3">tan(x)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[#138A45]/10">
+              {TRIG_ROWS.map((row, idx) => (
+                <tr
+                  key={row.deg}
+                  onClick={() => setSelectedIdx(idx)}
+                  className={`cursor-pointer transition-colors ${
+                    selectedIdx === idx ? 'bg-[#F1F8F3] font-semibold' : 'hover:bg-[#F1F8F3]/50'
+                  }`}
+                >
+                  <td className="py-3 pr-2 sm:pr-3 font-mono tabular-nums">{row.deg}</td>
+                  <td className="py-3 px-2 sm:px-3"><MathFormula latex={row.rad} /></td>
+                  <td className="py-3 px-2 sm:px-3"><MathFormula latex={row.sin} /></td>
+                  <td className="py-3 px-2 sm:px-3"><MathFormula latex={row.cos} /></td>
+                  <td className="py-3 pl-2 sm:pl-3"><MathFormula latex={row.tan} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Interactive Unit Circle SVG */}
-      <div className="lg:col-span-4 rounded-3xl border border-[#138A45]/20 bg-[#F1F8F3] p-6 flex flex-col items-center justify-center text-center">
+      <div className="lg:col-span-4 min-w-0 rounded-3xl border border-[#138A45]/20 bg-[#F1F8F3] p-6 flex flex-col items-center justify-center text-center">
         <h3 className="font-display text-base font-bold text-[#172B20]">
           Cercle trigonométrique ({current.deg})
         </h3>

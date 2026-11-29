@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Category, ExerciseItem, Formula, QuizQuestion } from '../types/math';
 import { QuizScoreRecord } from '../lib/indexedDb';
-import { MathFormula, RichMathText } from '../components/MathFormula';
+import { FormulaBox, MathFormula, RichMathText } from '../components/MathFormula';
 
 interface PracticeViewProps {
   categories: Category[];
@@ -278,12 +278,12 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             </div>
           ) : (
             activeQuizQ && (
-              <div className="rounded-3xl border border-[#138A45]/20 bg-white p-6 sm:p-8">
-                <div className="flex items-center justify-between text-xs font-medium text-[#087A3A]">
-                  <span>
+              <div className="min-w-0 rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-8">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#087A3A]">
+                  <span className="truncate">
                     {catMap.get(activeQuizQ.categoryId)?.name} · {activeQuizQ.level}
                   </span>
-                  <span className="tabular-nums">
+                  <span className="tabular-nums shrink-0">
                     Question {quizIndex + 1} / {filteredQuizzes.length}
                   </span>
                 </div>
@@ -293,9 +293,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 </h2>
 
                 {activeQuizQ.questionLatex && (
-                  <div className="mt-4 rounded-2xl bg-[#F1F8F3] px-4 py-5 text-center overflow-x-auto">
-                    <MathFormula latex={activeQuizQ.questionLatex} block className="text-lg" />
-                  </div>
+                  <FormulaBox latex={activeQuizQ.questionLatex} variant="hero" className="mt-4" />
                 )}
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -322,13 +320,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         type="button"
                         disabled={showResult}
                         onClick={() => handleAnswerQuiz(idx)}
-                        className={`flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border p-4 text-left transition-colors cursor-pointer disabled:cursor-default ${cardClass}`}
+                        className={`min-w-0 flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border p-4 text-left transition-colors cursor-pointer disabled:cursor-default ${cardClass}`}
                       >
-                        <div className="text-sm font-medium">
+                        <div className="min-w-0 flex-1 text-sm font-medium">
                           {activeQuizQ.optionsAreLatex ? (
-                            <MathFormula latex={opt} />
+                            <MathFormula latex={opt} fit align="left" />
                           ) : (
-                            <span>{opt}</span>
+                            <span className="break-words">{opt}</span>
                           )}
                         </div>
                         {showResult && isCorrect && (
@@ -403,14 +401,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               return (
                 <article
                   key={ex.id}
-                  className="flex flex-col justify-between rounded-3xl border border-[#138A45]/20 bg-white p-6"
+                  className="min-w-0 flex flex-col justify-between rounded-3xl border border-[#138A45]/20 bg-white p-5 sm:p-6"
                 >
-                  <div>
-                    <div className="flex items-center justify-between text-xs font-medium text-[#087A3A]">
-                      <span>
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#087A3A]">
+                      <span className="truncate">
                         {catMap.get(ex.categoryId)?.name} · {ex.level}
                       </span>
-                      <span className="tabular-nums">
+                      <span className="tabular-nums shrink-0">
                         {revealed} / {ex.steps.length} étapes
                       </span>
                     </div>
@@ -421,9 +419,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       <RichMathText text={ex.statement} />
                     </p>
                     {ex.statementLatex && (
-                      <div className="mt-3 rounded-xl bg-[#F1F8F3] px-4 py-3 text-center overflow-x-auto">
-                        <MathFormula latex={ex.statementLatex} block />
-                      </div>
+                      <FormulaBox latex={ex.statementLatex} variant="card" className="mt-3" />
                     )}
 
                     {hintVisible && (
@@ -442,7 +438,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#138A45] text-xs font-bold text-white tabular-nums">
                               {i + 1}
                             </span>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <RichMathText text={step} />
                             </div>
                           </li>
@@ -451,9 +447,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     )}
 
                     {revealed >= ex.steps.length && (
-                      <div className="mt-3 flex items-center justify-between rounded-xl border border-[#138A45]/30 bg-[#138A45]/10 px-4 py-2.5">
-                        <span className="text-xs font-semibold text-[#087A3A]">Réponse</span>
-                        <MathFormula latex={ex.finalAnswer} className="font-semibold text-[#172B20]" />
+                      <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-[#138A45]/30 bg-[#138A45]/10 px-4 py-2.5 min-w-0">
+                        <span className="text-xs font-semibold text-[#087A3A] shrink-0">Réponse</span>
+                        <div className="katex-formula-result min-w-0 w-full sm:w-auto sm:max-w-[75%] font-semibold text-[#172B20]">
+                          <MathFormula latex={ex.finalAnswer} fit align="right" className="sm:justify-end justify-start" />
+                        </div>
                       </div>
                     )}
                   </div>
@@ -560,9 +558,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   {q.question}
                 </h3>
                 {q.questionLatex && (
-                  <div className="mt-3 rounded-xl bg-[#F1F8F3] px-4 py-4 text-center overflow-x-auto">
-                    <MathFormula latex={q.questionLatex} block />
-                  </div>
+                  <FormulaBox latex={q.questionLatex} variant="hero" className="mt-3" />
                 )}
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -571,9 +567,15 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       key={idx}
                       type="button"
                       onClick={() => handleChallengeAnswer(idx)}
-                      className="flex min-h-[54px] items-center rounded-2xl border border-[#138A45]/20 bg-white p-4 text-left text-sm font-medium hover:border-[#138A45] hover:bg-[#F1F8F3] transition-colors cursor-pointer"
+                      className="min-w-0 flex min-h-[54px] items-center rounded-2xl border border-[#138A45]/20 bg-white p-4 text-left text-sm font-medium hover:border-[#138A45] hover:bg-[#F1F8F3] transition-colors cursor-pointer"
                     >
-                      {q.optionsAreLatex ? <MathFormula latex={opt} /> : <span>{opt}</span>}
+                      <div className="min-w-0 flex-1">
+                        {q.optionsAreLatex ? (
+                          <MathFormula latex={opt} fit align="left" />
+                        ) : (
+                          <span className="break-words">{opt}</span>
+                        )}
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -667,10 +669,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   Afficher la formule
                 </button>
               ) : (
-                <div className="mt-6 space-y-5">
-                  <div className="rounded-2xl border border-[#138A45]/15 bg-[#F1F8F3] px-4 py-6 overflow-x-auto">
-                    <MathFormula latex={currentCard.latex} block className="text-lg" />
-                  </div>
+                <div className="mt-6 space-y-5 min-w-0">
+                  <FormulaBox latex={currentCard.latex} variant="hero" />
                   <p className="text-sm text-[#172B20]/80">{currentCard.conditions}</p>
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <button

@@ -10,11 +10,14 @@
     --brand-accent: #A5D6A7;
   }
 
-  html {
+  html,
+  body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     color: #172B20;
     background-color: #FFFFFF;
     scroll-behavior: smooth;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -26,27 +29,39 @@
   }
 }
 
-/* KaTeX typography harmony with botanical emerald ink */
+/* KaTeX typography harmonized with botanical emerald ink and strict containment */
 .katex {
-  font-size: 1.08em;
+  font-size: 1.06em;
   color: inherit;
+  max-width: 100%;
 }
 
 .katex-display {
-  margin: 0.45rem 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding-bottom: 0.15rem;
+  margin: 0;
+  padding: 0.1rem 0;
+}
+
+.katex-formula-card .katex {
+  font-size: 1.08em;
 }
 
 .katex-formula-hero .katex {
-  font-size: 1.45em;
+  font-size: 1.22em;
 }
 
 @media (min-width: 640px) {
   .katex-formula-hero .katex {
-    font-size: 1.75em;
+    font-size: 1.36em;
   }
+}
+
+.katex-formula-result .katex {
+  font-size: 1.05em;
+}
+
+/* Inline math inside prose wraps cleanly across lines without widening cards */
+.katex-inline-prose .katex {
+  font-size: 1.02em;
 }
 
 .tabular-nums {

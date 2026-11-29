@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   User as FirebaseUser,
   onAuthStateChanged,
@@ -7,11 +7,46 @@ import {
 } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
 
+export interface AppUser {
+  uid: string;
+  email: string;
+  displayName: string;
+  facebookProfile?: string | null;
+  schoolLevel?: string;
+}
+
+export interface AuthActionResult {
+  ok: boolean;
+  code?: string;
+  error?: string;
+  user?: AppUser;
+  prefill?: {
+    email?: string;
+    displayName?: string;
+  };
+}
+
 interface AuthContextValue {
-  user: FirebaseUser | null;
+  user: AppUser | null;
   loading: boolean;
   authError: string | null;
-  signInWithGoogle: () => Promise<boolean>;
+  clearAuthError: () => void;
+  registerAccount: (input: {
+    displayName: string;
+    email: string;
+    facebookProfile?: string;
+    password: string;
+    schoolLevel?: string;
+  }) => Promise<AuthActionResult>;
+  loginAccount: (input: {
+    identifier: string;
+    password: string;
+    loginMethod?: 'email' | 'facebook';
+  }) => Promise<AuthActionResult>;
+  signInWithGoogle: (
+    mode?: 'login' | 'register',
+    facebookProfile?: string
+  ) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
   getIdToken: () => Promise<string | null>;
 }
@@ -19,43 +54,163 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [customUser, setCustomUser] = useState<AppUser | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
+      setFirebaseUser(u);
       setLoading(false);
     });
     return () => unsub();
   }, []);
 
-  const signInWithGoogle = async (): Promise<boolean> => {
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+
+  const registerAccount = useCallback(
+    async (input: {
+      displayName: string;
+      email: string;
+      facebookProfile?: string;
+      password: string;
+      schoolLevel?: string;
+    }): Promise<AuthActionResult> => {
+      setAuthError(null);
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = data?.error || 'Impossible de finaliser l’inscription.';
+          setAuthError(msg);
+          return { ok: false, error: msg, code: data?.code };
+        }
+        setCustomUser(data.user);
+        setSessionToken(data.token);
+        return { ok: true, user: data.user };
+      } catch {
+        const msg = 'Connexion au serveur impossible. Vérifie ta connexion internet pour t’inscrire.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    []
+  );
+
+  const loginAccount = useCallback(
+    async (input: {
+      identifier: string;
+      password: string;
+      loginMethod?: 'email' | 'facebook';
+    }): Promise<AuthActionResult> => {
+      setAuthError(null);
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = data?.error || 'Impossible de te connecter.';
+          setAuthError(msg);
+          return { ok: false, error: msg, code: data?.code };
+        }
+        setCustomUser(data.user);
+        setSessionToken(data.token);
+        return { ok: true, user: data.user };
+      } catch {
+        const msg = 'Connexion au serveur impossible. Vérifie ta connexion internet.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    []
+  );
+
+  const signInWithGoogle = useCallback(
+    async (
+      modeArg?: 'login' | 'register',
+      facebookProfile?: string
+    ): Promise<AuthActionResult> => {
+      const mode = modeArg === 'login' || modeArg === 'register' ? modeArg : 'register';
+      setAuthError(null);
+      try {
+        const cred = await signInWithPopup(auth, googleAuthProvider);
+        const idToken = await cred.user.getIdToken();
+        const res = await fetch('/api/auth/google', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            mode,
+            facebookProfile: typeof facebookProfile === 'string' ? facebookProfile : undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (data?.code === 'USER_NOT_REGISTERED') {
+            await signOut(auth).catch(() => {});
+          }
+          const msg = data?.error || 'Erreur de connexion Google.';
+          setAuthError(msg);
+          return {
+            ok: false,
+            error: msg,
+            code: data?.code,
+            prefill: data?.prefill,
+          };
+        }
+        setCustomUser(data.user);
+        setSessionToken(null);
+        return { ok: true, user: data.user };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Erreur de connexion Google.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    []
+  );
+
+  const logout = useCallback(async () => {
     setAuthError(null);
-    try {
-      await signInWithPopup(auth, googleAuthProvider);
-      return true;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erreur de connexion Google.';
-      setAuthError(msg);
-      return false;
+    setCustomUser(null);
+    setSessionToken(null);
+    if (auth.currentUser) {
+      await signOut(auth).catch(() => {});
     }
-  };
+  }, []);
 
-  const logout = async () => {
-    setAuthError(null);
-    await signOut(auth);
-  };
-
-  const getIdToken = async () => {
+  const getIdToken = useCallback(async () => {
+    if (sessionToken) return sessionToken;
     if (!auth.currentUser) return null;
     try {
       return await auth.currentUser.getIdToken();
     } catch {
       return null;
     }
-  };
+  }, [sessionToken]);
+
+  const user = useMemo<AppUser | null>(() => {
+    if (customUser) return customUser;
+    if (firebaseUser) {
+      return {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        displayName: firebaseUser.displayName || "Élève IVOIR'MATHS",
+      };
+    }
+    return null;
+  }, [customUser, firebaseUser]);
 
   return (
     <AuthContext.Provider
@@ -63,6 +218,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         authError,
+        clearAuthError,
+        registerAccount,
+        loginAccount,
         signInWithGoogle,
         logout,
         getIdToken,

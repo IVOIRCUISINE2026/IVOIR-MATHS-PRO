@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Heart, Search, X } from 'lucide-react';
 import { Category, Formula, MathLevel } from '../types/math';
 import { CategoryIcon } from '../components/BrandLogo';
-import { MathFormula } from '../components/MathFormula';
+import { FormulaBox } from '../components/MathFormula';
 
 interface CategoriesViewProps {
   categories: Category[];
@@ -155,9 +155,9 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
             return (
               <div
                 key={formula.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#138A45]/18 bg-white p-5 transition-colors hover:border-[#138A45]"
+                className="min-w-0 flex flex-col justify-between rounded-2xl border border-[#138A45]/18 bg-white p-4 sm:p-5 transition-colors hover:border-[#138A45]"
               >
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <span className="text-xs font-medium text-[#087A3A]">
@@ -181,13 +181,12 @@ export const CategoriesView: React.FC<CategoriesViewProps> = ({
                     </button>
                   </div>
 
-                  <button
-                    type="button"
+                  <FormulaBox
+                    latex={formula.latex}
+                    variant="card"
                     onClick={() => onOpenFormula(formula)}
-                    className="mt-3 w-full rounded-xl bg-[#F1F8F3] px-4 py-4 text-center overflow-x-auto hover:bg-[#A5D6A7]/25 transition-colors cursor-pointer"
-                  >
-                    <MathFormula latex={formula.latex} block className="text-[#172B20]" />
-                  </button>
+                    className="mt-3"
+                  />
                 </div>
 
                 <div className="mt-4 flex items-center justify-between gap-2 text-xs">
@@ -356,44 +355,56 @@ export const SearchView: React.FC<SearchViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {results.map((formula) => {
             const isFav = favorites.includes(formula.id);
             return (
               <div
                 key={formula.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#138A45]/18 bg-white p-5 transition-colors hover:border-[#138A45]"
+                className="min-w-0 flex flex-col justify-between rounded-2xl border border-[#138A45]/18 bg-white p-4 sm:p-5 transition-colors hover:border-[#138A45]"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium text-[#087A3A]">
-                      {categoryMap.get(formula.categoryId)?.name} · {formula.level}
-                    </p>
-                    <h2 className="mt-0.5 font-display text-base font-bold text-[#172B20]">
-                      {formula.title}
-                    </h2>
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[#087A3A]">
+                        {categoryMap.get(formula.categoryId)?.name} · {formula.level}
+                      </p>
+                      <h2 className="mt-0.5 font-display text-base font-bold text-[#172B20]">
+                        {formula.title}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(formula.id)}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                        isFav
+                          ? 'bg-[#138A45] text-white'
+                          : 'bg-[#F1F8F3] text-[#172B20]/65 hover:text-[#138A45]'
+                      }`}
+                      aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                    >
+                      <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onToggleFavorite(formula.id)}
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors cursor-pointer ${
-                      isFav
-                        ? 'bg-[#138A45] text-white'
-                        : 'bg-[#F1F8F3] text-[#172B20]/65 hover:text-[#138A45]'
-                    }`}
-                    aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                  >
-                    <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
-                  </button>
+
+                  <FormulaBox
+                    latex={formula.latex}
+                    variant="card"
+                    onClick={() => onOpenFormula(formula)}
+                    className="mt-3"
+                  />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onOpenFormula(formula)}
-                  className="mt-3 w-full rounded-xl bg-[#F1F8F3] px-3 py-3.5 text-center overflow-x-auto hover:bg-[#A5D6A7]/25 transition-colors cursor-pointer"
-                >
-                  <MathFormula latex={formula.latex} block />
-                </button>
+                <div className="mt-4 flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate text-[#172B20]/70">{formula.conditions}</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenFormula(formula)}
+                    className="inline-flex items-center gap-1 font-semibold text-[#138A45] hover:text-[#087A3A] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Détails & exemple <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             );
           })}

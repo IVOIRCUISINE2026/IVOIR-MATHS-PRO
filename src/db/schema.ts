@@ -12,7 +12,10 @@ import {
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   uid: text('uid').notNull().unique(),
-  email: text('email').notNull(),
+  email: text('email').notNull().unique(),
+  facebookProfile: text('facebook_profile').unique(),
+  passwordHash: text('password_hash'),
+  authProvider: text('auth_provider').notNull().default('email'),
   displayName: text('display_name').notNull().default("Élève IVOIR'MATHS"),
   schoolLevel: text('school_level').notNull().default('Lycée'),
   dailyGoal: integer('daily_goal').notNull().default(5),

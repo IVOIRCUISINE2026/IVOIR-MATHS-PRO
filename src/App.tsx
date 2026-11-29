@@ -28,7 +28,7 @@ import {
   QuizQuestion,
   UserProfile,
 } from './types/math';
-import { useAuth } from './context/AuthContext';
+import { AppUser, useAuth } from './context/AuthContext';
 import { BrandLogo } from './components/BrandLogo';
 import { CoverLandingPage } from './components/CoverLandingPage';
 import { FormulaDetailModal } from './components/FormulaDetailModal';
@@ -45,6 +45,7 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
 
   const [hasEnteredApp, setHasEnteredApp] = useState(false);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
   const sessionSnapshotRef = useRef<PersistedAppState | null>(null);
   const skipNextAutoSaveRef = useRef(false);
   const [activeTab, setActiveTab] = useState<AppTab>('accueil');
@@ -397,24 +398,17 @@ export default function App() {
   ];
 
   const handleEnterFromCover = useCallback(
-    (identifier?: string) => {
+    (loggedInUser: AppUser) => {
       sessionSnapshotRef.current = JSON.parse(JSON.stringify(state)) as PersistedAppState;
-      if (identifier) {
-        const cleanName = identifier.includes('@')
-          ? identifier.split('@')[0].replace(/[._-]+/g, ' ').trim()
-          : identifier.trim();
-        if (cleanName) {
-          const formatted = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
-          setState((prev) => ({
-            ...prev,
-            profile: {
-              ...prev.profile,
-              name: formatted.slice(0, 60),
-              updatedAt: Date.now(),
-            },
-          }));
-        }
-      }
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          name: loggedInUser.displayName || prev.profile.name,
+          schoolLevel: loggedInUser.schoolLevel || prev.profile.schoolLevel,
+          updatedAt: Date.now(),
+        },
+      }));
       setHasEnteredApp(true);
       window.scrollTo({ top: 0 });
     },
@@ -450,6 +444,7 @@ export default function App() {
       }
       await logout().catch(() => {});
     }
+    setAdminToken(null);
     setActiveTab('accueil');
     setSelectedCategoryId(null);
     setHasEnteredApp(false);
@@ -464,6 +459,7 @@ export default function App() {
     if (user) {
       await logout().catch(() => {});
     }
+    setAdminToken(null);
     setActiveTab('accueil');
     setSelectedCategoryId(null);
     setHasEnteredApp(false);
@@ -475,7 +471,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#172B20]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col bg-white text-[#172B20]">
       {/* Top Bar — 3-Zone Contract on Desktop, Compact 52px on Mobile */}
       <header className="sticky top-0 z-30 border-b border-[#138A45]/15 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-13 sm:h-16 max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
@@ -553,7 +549,7 @@ export default function App() {
       <OfflineBanner />
 
       {/* Main Content Area */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12">
+      <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 sm:px-6 py-6 sm:py-8 pb-24 md:pb-12">
         {activeTab === 'accueil' && (
           <HomeView
             categories={categories}
@@ -644,19 +640,21 @@ export default function App() {
               setState((prev) => ({ ...prev, profile }))
             }
             onExportBackup={handleExportBackup}
+            adminToken={adminToken}
+            onAdminTokenChange={setAdminToken}
             onAddCategory={async (cat) => {
               setState((prev) => ({
                 ...prev,
                 customCategories: [...prev.customCategories, cat],
               }));
               const token = await getIdToken();
-              if (token && navigator.onLine) {
+              if (token && adminToken && navigator.onLine) {
                 fetch('/api/admin/categories', {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
-                    'x-admin-pin': '2026',
+                    'x-admin-token': adminToken,
                   },
                   body: JSON.stringify(cat),
                 }).catch(() => {});
@@ -676,13 +674,13 @@ export default function App() {
                 };
               });
               const token = await getIdToken();
-              if (token && navigator.onLine) {
+              if (token && adminToken && navigator.onLine) {
                 fetch('/api/admin/formulas', {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
-                    'x-admin-pin': '2026',
+                    'x-admin-token': adminToken,
                   },
                   body: JSON.stringify(formula),
                 }).catch(() => {});
@@ -694,12 +692,12 @@ export default function App() {
                 deletedFormulaIds: [...prev.deletedFormulaIds, formulaId],
               }));
               const token = await getIdToken();
-              if (token && navigator.onLine) {
+              if (token && adminToken && navigator.onLine) {
                 fetch(`/api/admin/formulas/${encodeURIComponent(formulaId)}`, {
                   method: 'DELETE',
                   headers: {
                     Authorization: `Bearer ${token}`,
-                    'x-admin-pin': '2026',
+                    'x-admin-token': adminToken,
                   },
                 }).catch(() => {});
               }
@@ -710,13 +708,13 @@ export default function App() {
                 customExercises: [ex, ...prev.customExercises],
               }));
               const token = await getIdToken();
-              if (token && navigator.onLine) {
+              if (token && adminToken && navigator.onLine) {
                 fetch('/api/admin/exercises', {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
-                    'x-admin-pin': '2026',
+                    'x-admin-token': adminToken,
                   },
                   body: JSON.stringify(ex),
                 }).catch(() => {});
@@ -728,13 +726,13 @@ export default function App() {
                 customQuizzes: [quiz, ...prev.customQuizzes],
               }));
               const token = await getIdToken();
-              if (token && navigator.onLine) {
+              if (token && adminToken && navigator.onLine) {
                 fetch('/api/admin/quizzes', {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
                     Authorization: `Bearer ${token}`,
-                    'x-admin-pin': '2026',
+                    'x-admin-token': adminToken,
                   },
                   body: JSON.stringify(quiz),
                 }).catch(() => {});

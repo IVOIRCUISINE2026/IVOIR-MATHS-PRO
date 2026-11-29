@@ -26,7 +26,7 @@ import {
   UserProfile,
 } from '../types/math';
 import { HistoryEntry, QuizScoreRecord } from '../lib/indexedDb';
-import { MathFormula } from '../components/MathFormula';
+import { FormulaBox } from '../components/MathFormula';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface FavoritesViewProps {
@@ -92,34 +92,46 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
             {favList.map((f) => (
               <div
                 key={f.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#138A45]/20 bg-white p-5"
+                className="min-w-0 flex flex-col justify-between rounded-2xl border border-[#138A45]/18 bg-white p-4 sm:p-5 transition-colors hover:border-[#138A45]"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium text-[#087A3A]">
-                      {catMap.get(f.categoryId)?.name} · {f.level}
-                    </p>
-                    <h3 className="mt-0.5 font-display text-base font-bold text-[#172B20]">
-                      {f.title}
-                    </h3>
+                <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-[#087A3A]">
+                        {catMap.get(f.categoryId)?.name} · {f.level}
+                      </p>
+                      <h3 className="mt-0.5 font-display text-base font-bold text-[#172B20]">
+                        {f.title}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(f.id)}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#138A45] text-white cursor-pointer"
+                      aria-label="Retirer des favoris"
+                    >
+                      <Heart className="w-4 h-4 fill-current" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onToggleFavorite(f.id)}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#138A45] text-white cursor-pointer"
-                    aria-label="Retirer des favoris"
-                  >
-                    <Heart className="w-4 h-4 fill-current" />
-                  </button>
+
+                  <FormulaBox
+                    latex={f.latex}
+                    variant="card"
+                    onClick={() => onOpenFormula(f)}
+                    className="mt-3"
+                  />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onOpenFormula(f)}
-                  className="mt-3 rounded-xl bg-[#F1F8F3] px-3 py-3.5 text-center overflow-x-auto hover:bg-[#A5D6A7]/25 cursor-pointer"
-                >
-                  <MathFormula latex={f.latex} block />
-                </button>
+                <div className="mt-4 flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate text-[#172B20]/70">{f.conditions}</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenFormula(f)}
+                    className="inline-flex items-center gap-1 font-semibold text-[#138A45] hover:text-[#087A3A] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Détails & exemple <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -191,9 +203,9 @@ interface ProfileAndAdminViewProps {
   onDeleteFormula: (formulaId: string) => void;
   onAddExercise: (ex: ExerciseItem) => void;
   onAddQuiz: (quiz: QuizQuestion) => void;
+  adminToken: string | null;
+  onAdminTokenChange: (token: string | null) => void;
 }
-
-const ADMIN_PIN = '2026';
 
 export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
   profile,
@@ -210,16 +222,19 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
   onDeleteFormula,
   onAddExercise,
   onAddQuiz,
+  adminToken,
+  onAdminTokenChange,
 }) => {
-  const { user, signInWithGoogle, logout, authError } = useAuth();
+  const { user, signInWithGoogle, logout, authError, getIdToken } = useAuth();
   const [name, setName] = useState(profile.name);
   const [schoolLevel, setSchoolLevel] = useState(profile.schoolLevel);
   const [savedToast, setSavedToast] = useState(false);
 
-  // Admin state
-  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  // Admin state (verified server-side only)
+  const adminUnlocked = !!adminToken;
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [isVerifyingAdmin, setIsVerifyingAdmin] = useState(false);
   const [adminTab, setAdminTab] = useState<'formulas' | 'categories' | 'content' | 'stats'>('formulas');
 
   // Formula form
@@ -269,13 +284,40 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
     window.setTimeout(() => setSavedToast(false), 2200);
   };
 
-  const handleUnlockAdmin = (e: React.FormEvent) => {
+  const handleUnlockAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pinInput.trim() === ADMIN_PIN) {
-      setAdminUnlocked(true);
+    if (!pinInput) {
+      setPinError('Saisis le mot de passe administrateur.');
+      return;
+    }
+    setPinError('');
+    setIsVerifyingAdmin(true);
+    try {
+      const token = await getIdToken();
+      if (!token) {
+        setPinError('Session requise pour vérifier l’accès administrateur.');
+        return;
+      }
+      const res = await fetch('/api/admin/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ password: pinInput }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.adminToken) {
+        setPinError('Mot de passe administrateur incorrect.');
+        return;
+      }
+      onAdminTokenChange(data.adminToken);
+      setPinInput('');
       setPinError('');
-    } else {
-      setPinError('Code administrateur incorrect.');
+    } catch {
+      setPinError('Impossible de vérifier le mot de passe pour le moment.');
+    } finally {
+      setIsVerifyingAdmin(false);
     }
   };
 
@@ -419,7 +461,7 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
           ) : (
             <button
               type="button"
-              onClick={signInWithGoogle}
+              onClick={() => signInWithGoogle('register')}
               className="inline-flex items-center gap-2 rounded-xl bg-[#138A45] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#087A3A] cursor-pointer"
             >
               <LogIn className="w-4 h-4" />
@@ -558,7 +600,7 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
           {adminUnlocked && (
             <button
               type="button"
-              onClick={() => setAdminUnlocked(false)}
+              onClick={() => onAdminTokenChange(null)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#138A45]/25 bg-[#F1F8F3] px-3 py-2 text-xs font-semibold text-[#087A3A] cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" />
@@ -570,23 +612,25 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
         {!adminUnlocked ? (
           <form onSubmit={handleUnlockAdmin} className="mt-5 max-w-md space-y-3">
             <label htmlFor="admin-pin" className="block text-xs font-semibold text-[#087A3A]">
-              Code d’accès administrateur (code par défaut : 2026)
+              Mot de passe administrateur
             </label>
             <div className="flex gap-2">
               <input
                 id="admin-pin"
                 type="password"
+                autoComplete="current-password"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Saisir le code..."
+                placeholder="••••••••"
                 className="flex-1 rounded-xl border border-[#138A45]/25 bg-[#F1F8F3] px-4 py-2.5 font-mono text-sm"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#138A45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#087A3A] cursor-pointer"
+                disabled={isVerifyingAdmin}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#138A45] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#087A3A] disabled:opacity-60 cursor-pointer"
               >
                 <Unlock className="w-4 h-4" />
-                Accéder
+                {isVerifyingAdmin ? 'Vérification...' : 'Accéder'}
               </button>
             </div>
             {pinError && <p className="text-xs font-medium text-red-700">{pinError}</p>}
@@ -668,9 +712,7 @@ export const ProfileAndAdminView: React.FC<ProfileAndAdminViewProps> = ({
                     required
                   />
                   {fLatex.trim() && (
-                    <div className="rounded-xl bg-[#F1F8F3] p-3 text-center">
-                      <MathFormula latex={fLatex} block />
-                    </div>
+                    <FormulaBox latex={fLatex} variant="compact" />
                   )}
                   <input
                     type="text"

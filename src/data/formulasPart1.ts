@@ -499,7 +499,7 @@ export const FORMULAS_PART_1: Formula[] = [
     id: 'eq-4',
     categoryId: 'equations',
     title: 'Racines réelles distinctes (Δ > 0)',
-    latex: 'x_1 = \\frac{-b - \\sqrt{\\Delta}}{2a}, \\quad x_2 = \\frac{-b + \\sqrt{\\Delta}}{2a}',
+    latex: '\\begin{aligned} x_1 &= \\frac{-b - \\sqrt{\\Delta}}{2a} \\\\[6pt] x_2 &= \\frac{-b + \\sqrt{\\Delta}}{2a} \\end{aligned}',
     plainSearch: 'delta>0 x1=(-b-sqrt(delta))/(2a) x2 racines solutions',
     level: 'Lycée',
     variables: [

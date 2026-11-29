@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { Category, Formula } from '../types/math';
-import { MathFormula, RichMathText } from './MathFormula';
+import { FormulaBox, MathFormula, RichMathText } from './MathFormula';
 
 interface FormulaDetailModalProps {
   formula: Formula | null;
@@ -79,7 +79,7 @@ export const FormulaDetailModal: React.FC<FormulaDetailModalProps> = ({
       aria-labelledby="formula-modal-title"
     >
       <div
-        className="max-h-[92vh] w-full sm:max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-[#138A45]/15 bg-white shadow-2xl"
+        className="max-h-[92vh] w-full sm:max-w-2xl overflow-y-auto overflow-x-hidden rounded-t-3xl sm:rounded-2xl border border-[#138A45]/15 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag affordance on mobile */}
@@ -135,28 +135,24 @@ export const FormulaDetailModal: React.FC<FormulaDetailModalProps> = ({
           </div>
         </div>
 
-        <div className="space-y-6 p-6">
+        <div className="space-y-6 p-4 sm:p-6">
           {/* Large Formula Display */}
-          <div className="rounded-2xl border border-[#138A45]/20 bg-[#F1F8F3] px-5 py-7 text-center">
-            <div className="katex-formula-hero overflow-x-auto text-[#172B20]">
-              <MathFormula latex={formula.latex} block />
-            </div>
-          </div>
+          <FormulaBox latex={formula.latex} variant="hero" />
 
           {/* Variables */}
           {formula.variables.length > 0 && (
-            <section>
+            <section className="min-w-0">
               <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-[#087A3A]">
                 <BookOpen className="w-4 h-4 shrink-0" />
                 Définition des variables
               </h3>
               <dl className="mt-3 divide-y divide-[#138A45]/10 rounded-xl border border-[#138A45]/15 bg-white">
                 {formula.variables.map((v, i) => (
-                  <div key={i} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 px-4 py-3">
-                    <dt className="min-w-[84px] font-semibold text-[#087A3A]">
-                      <MathFormula latex={v.symbol} />
+                  <div key={i} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 px-4 py-3 min-w-0">
+                    <dt className="min-w-[84px] max-w-full shrink-0 font-semibold text-[#087A3A]">
+                      <MathFormula latex={v.symbol} fit align="left" />
                     </dt>
-                    <dd className="text-sm text-[#172B20]/85">{v.meaning}</dd>
+                    <dd className="min-w-0 text-sm text-[#172B20]/85 break-words">{v.meaning}</dd>
                   </div>
                 ))}
               </dl>
@@ -206,13 +202,13 @@ export const FormulaDetailModal: React.FC<FormulaDetailModalProps> = ({
             </ol>
 
             {allRevealed && (
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#138A45]/30 bg-[#138A45]/8 px-4 py-3">
-                <span className="flex items-center gap-2 text-xs font-semibold text-[#087A3A]">
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-[#138A45]/30 bg-[#138A45]/8 px-4 py-3 min-w-0">
+                <span className="flex items-center gap-2 text-xs font-semibold text-[#087A3A] shrink-0">
                   <Check className="w-4 h-4" />
                   Résultat final
                 </span>
-                <div className="text-base font-semibold text-[#172B20]">
-                  <MathFormula latex={formula.example.result} />
+                <div className="katex-formula-result min-w-0 w-full sm:w-auto sm:max-w-[70%] font-semibold text-[#172B20]">
+                  <MathFormula latex={formula.example.result} fit align="right" className="sm:justify-end justify-start" />
                 </div>
               </div>
             )}

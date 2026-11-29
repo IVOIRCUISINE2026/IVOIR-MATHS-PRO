@@ -729,7 +729,7 @@ export const FORMULAS_PART_2: Formula[] = [
     id: 'gp-1',
     categoryId: 'geometrie-plane',
     title: 'Aire et périmètre du carré',
-    latex: 'A = c^2 \\,;\\quad P = 4c',
+    latex: '\\begin{aligned} A &= c^2 \\\\[4pt] P &= 4c \\end{aligned}',
     plainSearch: 'carre aire A=c^2 perimetre P=4c geometrie',
     level: 'Primaire',
     variables: [
@@ -750,7 +750,7 @@ export const FORMULAS_PART_2: Formula[] = [
     id: 'gp-2',
     categoryId: 'geometrie-plane',
     title: 'Aire et périmètre du rectangle',
-    latex: 'A = L \\times l \\,;\\quad P = 2(L + l)',
+    latex: '\\begin{aligned} A &= L \\times l \\\\[4pt] P &= 2(L + l) \\end{aligned}',
     plainSearch: 'rectangle aire A=L*l perimetre P=2(L+l)',
     level: 'Primaire',
     variables: [
@@ -1241,7 +1241,7 @@ export const FORMULAS_PART_2: Formula[] = [
     id: 'stat-8',
     categoryId: 'statistiques',
     title: 'Médiane d’une série ordonnée',
-    latex: '\\text{Si } n \\text{ impair : } Me = x_{\\frac{n+1}{2}} \\,;\\quad \\text{si } n \\text{ pair : } Me = \\frac{x_{\\frac{n}{2}} + x_{\\frac{n}{2}+1}}{2}',
+    latex: '\\begin{aligned} n \\text{ impair : } & Me = x_{\\frac{n+1}{2}} \\\\[6pt] n \\text{ pair : } & Me = \\frac{x_{\\frac{n}{2}} + x_{\\frac{n}{2}+1}}{2} \\end{aligned}',
     plainSearch: 'mediane valeur centrale serie ordonnee',
     level: 'Collège',
     variables: [
@@ -1304,7 +1304,7 @@ export const FORMULAS_PART_2: Formula[] = [
     id: 'mat-3',
     categoryId: 'matrices',
     title: 'Règle de Cramer (système 2×2)',
-    latex: 'x = \\frac{D_x}{D} = \\frac{e d - b f}{a d - b c}, \\quad y = \\frac{D_y}{D} = \\frac{a f - e c}{a d - b c}',
+    latex: '\\begin{aligned} x &= \\frac{D_x}{D} = \\frac{e d - b f}{a d - b c} \\\\[6pt] y &= \\frac{D_y}{D} = \\frac{a f - e c}{a d - b c} \\end{aligned}',
     plainSearch: 'regle cramer systeme deux equations Dx Dy D',
     level: 'Lycée',
     variables: [
