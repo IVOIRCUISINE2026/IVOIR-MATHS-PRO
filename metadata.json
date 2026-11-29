@@ -1,0 +1,6 @@
+{
+  "name": "IVOIR'MATHS PRO",
+  "description": "Toutes les formules mathématiques à portée de main ! Application éducative complète conçue par Jean Cyrille Ahoret pour consulter, comprendre, mémoriser et appliquer les mathématiques.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

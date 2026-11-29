@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#138A45"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="#087A3A" fill-opacity="0.35"/>
+  <!-- Subtle mathematical grid lines -->
+  <path d="M96 160H416M96 256H416M96 352H416M160 96V416M256 96V416M352 96V416" stroke="#A5D6A7" stroke-opacity="0.14" stroke-width="2"/>
+  <!-- Green botanical leaf emerging from top-right of Sigma -->
+  <path d="M318 92C368 88 416 116 426 166C380 184 328 164 314 118C311 108 313 99 318 92Z" fill="#A5D6A7"/>
+  <path d="M318 162C344 140 374 128 408 124" stroke="#087A3A" stroke-width="6" stroke-linecap="round"/>
+  <!-- Crisp Sigma symbol -->
+  <path d="M334 156H172L262 256L172 356H338" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Serifs on Sigma -->
+  <path d="M334 156V184M338 356V328" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/>
+  <!-- Mathematical numerals & accent -->
+  <text x="116" y="138" fill="#A5D6A7" font-family="Georgia, serif" font-weight="700" font-size="38">1</text>
+  <text x="380" y="392" fill="#A5D6A7" font-family="Georgia, serif" font-weight="700" font-size="40">π</text>
+  <text x="114" y="392" fill="#FFFFFF" fill-opacity="0.72" font-family="monospace" font-weight="700" font-size="30">2²</text>
+</svg>
