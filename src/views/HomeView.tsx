@@ -5,8 +5,11 @@ import {
   Clock,
   Heart,
   Lightbulb,
+  LogOut,
+  Save,
   Search,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { DAILY_MATH_TIPS, SIGN_RULES } from '../data/categories';
 import { Category, Formula } from '../types/math';
@@ -24,6 +27,8 @@ interface HomeViewProps {
   onGoSearch: (initialQuery?: string) => void;
   onGoExercises: () => void;
   onGoTools: () => void;
+  onSaveAndQuit: () => Promise<void> | void;
+  onQuitWithoutSaving: () => Promise<void> | void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -36,8 +41,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onGoSearch,
   onGoExercises,
   onGoTools,
+  onSaveAndQuit,
+  onQuitWithoutSaving,
 }) => {
   const [quickQuery, setQuickQuery] = useState('');
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [isProcessingLogout, setIsProcessingLogout] = useState(false);
 
   // Deterministic formula & tip of the day based on local calendar day
   const dayIndex = useMemo(() => {
@@ -404,6 +413,113 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Déconnexion section at bottom of Accueil */}
+      <section className="rounded-3xl border border-[#138A45]/18 bg-white p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-[#172B20]">
+            Session d’étude
+          </h2>
+          <p className="mt-1 text-sm text-[#172B20]/75">
+            Revenir à la page de garde en choisissant d’enregistrer ou non tes modifications de session.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowLogoutDialog(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          Déconnexion
+        </button>
+      </section>
+
+      {/* Déconnexion Confirmation Modal */}
+      {showLogoutDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-[#138A45]/20 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F1F8F3] text-[#138A45]">
+                  <LogOut className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3
+                    id="logout-dialog-title"
+                    className="font-display text-lg font-bold text-[#172B20]"
+                  >
+                    Déconnexion
+                  </h3>
+                  <p className="text-xs text-[#172B20]/70">
+                    Choisis comment quitter ta session actuelle.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isProcessingLogout}
+                onClick={() => setShowLogoutDialog(false)}
+                aria-label="Fermer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#172B20]/60 hover:bg-[#F1F8F3] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mt-6 flex flex-col gap-2.5">
+              <button
+                type="button"
+                disabled={isProcessingLogout}
+                onClick={async () => {
+                  setIsProcessingLogout(true);
+                  try {
+                    await onSaveAndQuit();
+                  } finally {
+                    setIsProcessingLogout(false);
+                    setShowLogoutDialog(false);
+                  }
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#138A45] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#087A3A] disabled:opacity-60 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                Sauvegarder et quitter
+              </button>
+
+              <button
+                type="button"
+                disabled={isProcessingLogout}
+                onClick={async () => {
+                  setIsProcessingLogout(true);
+                  try {
+                    await onQuitWithoutSaving();
+                  } finally {
+                    setIsProcessingLogout(false);
+                    setShowLogoutDialog(false);
+                  }
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-60 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                Quitter sans sauvegarder
+              </button>
+
+              <button
+                type="button"
+                disabled={isProcessingLogout}
+                onClick={() => setShowLogoutDialog(false)}
+                className="flex w-full items-center justify-center rounded-xl border border-[#138A45]/20 bg-white px-4 py-3 text-sm font-semibold text-[#172B20] transition-colors hover:bg-[#F1F8F3] disabled:opacity-60 cursor-pointer"
+              >
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

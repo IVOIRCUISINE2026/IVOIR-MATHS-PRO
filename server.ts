@@ -156,13 +156,36 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const useHmr = process.env.DISABLE_HMR !== 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true' ? { server: httpServer } : false,
+        hmr: useHmr ? { server: httpServer } : false,
+        ws: useHmr ? { server: httpServer } : false,
       },
       appType: 'spa',
     });
+
+    if (!useHmr) {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest('/@vite/client');
+          if (!result) {
+            return next();
+          }
+          const patched = result.code
+            .replaceAll('await wsTransport.connect(handlers);', 'return;')
+            .replaceAll('await wsTransport.disconnect();', 'return;')
+            .replaceAll('wsTransport.send(data);', 'return;');
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.status(200).send(patched);
+        } catch (err) {
+          return next(err);
+        }
+      });
+    }
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');

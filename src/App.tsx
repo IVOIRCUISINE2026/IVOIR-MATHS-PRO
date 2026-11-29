@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Calculator,
@@ -30,6 +30,7 @@ import {
 } from './types/math';
 import { useAuth } from './context/AuthContext';
 import { BrandLogo } from './components/BrandLogo';
+import { CoverLandingPage } from './components/CoverLandingPage';
 import { FormulaDetailModal } from './components/FormulaDetailModal';
 import { OfflineBanner } from './components/PWAInstallButton';
 import { HomeView } from './views/HomeView';
@@ -39,10 +40,13 @@ import { ToolsView } from './views/ToolsView';
 import { FavoritesView, ProfileAndAdminView } from './views/FavoritesAndProfileView';
 
 export default function App() {
-  const { user, getIdToken } = useAuth();
+  const { user, getIdToken, logout } = useAuth();
   const [state, setState] = useState<PersistedAppState>(INITIAL_PERSISTED_STATE);
   const [hydrated, setHydrated] = useState(false);
 
+  const [hasEnteredApp, setHasEnteredApp] = useState(false);
+  const sessionSnapshotRef = useRef<PersistedAppState | null>(null);
+  const skipNextAutoSaveRef = useRef(false);
   const [activeTab, setActiveTab] = useState<AppTab>('accueil');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -206,6 +210,10 @@ export default function App() {
   // Persist to IndexedDB immediately + sync to PostgreSQL when signed in
   useEffect(() => {
     if (!hydrated) return;
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
     savePersistedState(state);
 
     if (!user || !navigator.onLine) return;
@@ -388,6 +396,84 @@ export default function App() {
     { id: 'favoris', label: 'Favoris', icon: <Heart className="w-5 h-5" /> },
   ];
 
+  const handleEnterFromCover = useCallback(
+    (identifier?: string) => {
+      sessionSnapshotRef.current = JSON.parse(JSON.stringify(state)) as PersistedAppState;
+      if (identifier) {
+        const cleanName = identifier.includes('@')
+          ? identifier.split('@')[0].replace(/[._-]+/g, ' ').trim()
+          : identifier.trim();
+        if (cleanName) {
+          const formatted = cleanName.charAt(0).toUpperCase() + cleanName.slice(1);
+          setState((prev) => ({
+            ...prev,
+            profile: {
+              ...prev.profile,
+              name: formatted.slice(0, 60),
+              updatedAt: Date.now(),
+            },
+          }));
+        }
+      }
+      setHasEnteredApp(true);
+      window.scrollTo({ top: 0 });
+    },
+    [state]
+  );
+
+  const handleSaveAndQuit = useCallback(async () => {
+    await savePersistedState(state);
+    if (user && navigator.onLine) {
+      try {
+        const token = await getIdToken();
+        if (token) {
+          await fetch('/api/user/state', {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              displayName: state.profile.name,
+              schoolLevel: state.profile.schoolLevel,
+              dailyGoal: state.profile.dailyGoal,
+              favorites: state.favorites,
+              history: state.history,
+              masteredIds: state.masteredIds,
+              quizScores: state.quizScores,
+              stats: state.stats,
+            }),
+          });
+        }
+      } catch {
+        // Ignore network failure during logout; local IndexedDB is saved
+      }
+      await logout().catch(() => {});
+    }
+    setActiveTab('accueil');
+    setSelectedCategoryId(null);
+    setHasEnteredApp(false);
+    window.scrollTo({ top: 0 });
+  }, [state, user, getIdToken, logout]);
+
+  const handleQuitWithoutSaving = useCallback(async () => {
+    const restored = sessionSnapshotRef.current || INITIAL_PERSISTED_STATE;
+    skipNextAutoSaveRef.current = true;
+    setState(restored);
+    await savePersistedState(restored);
+    if (user) {
+      await logout().catch(() => {});
+    }
+    setActiveTab('accueil');
+    setSelectedCategoryId(null);
+    setHasEnteredApp(false);
+    window.scrollTo({ top: 0 });
+  }, [user, logout]);
+
+  if (!hasEnteredApp) {
+    return <CoverLandingPage onEnterApp={handleEnterFromCover} />;
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#172B20]">
       {/* Top Bar — 3-Zone Contract on Desktop, Compact 52px on Mobile */}
@@ -487,6 +573,8 @@ export default function App() {
             }}
             onGoExercises={() => navigateTab('exercices')}
             onGoTools={() => navigateTab('outils')}
+            onSaveAndQuit={handleSaveAndQuit}
+            onQuitWithoutSaving={handleQuitWithoutSaving}
           />
         )}
 

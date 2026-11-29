@@ -11,7 +11,7 @@ interface AuthContextValue {
   user: FirebaseUser | null;
   loading: boolean;
   authError: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<boolean>;
   logout: () => Promise<void>;
   getIdToken: () => Promise<string | null>;
 }
@@ -31,13 +31,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsub();
   }, []);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (): Promise<boolean> => {
     setAuthError(null);
     try {
       await signInWithPopup(auth, googleAuthProvider);
+      return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur de connexion Google.';
       setAuthError(msg);
+      return false;
     }
   };
 
